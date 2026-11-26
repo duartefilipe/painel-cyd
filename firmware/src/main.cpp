@@ -1397,6 +1397,10 @@ void setupWifi() {
   bool reset = digitalRead(PIN_BOOT) == LOW;
 
   String u = prefs.getString("url", srvUrl);
+  if (u.endsWith(":8765")) {
+    u.replace(":8765", ":8780");
+    prefs.putString("url", u);
+  }
   String t = prefs.getString("token", "");
   strlcpy(srvUrl, u.c_str(), sizeof(srvUrl));
   strlcpy(srvToken, t.c_str(), sizeof(srvToken));
