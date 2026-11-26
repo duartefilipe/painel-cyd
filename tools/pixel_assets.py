@@ -172,6 +172,11 @@ ICONS = {
     "alert": ["...R....", "..RRR...", "..RWR...", ".RRWRR..", ".RRWRR..", "RRRRRRR.", "RRRWRRR.", "RRRRRRR."],
     "sunrise": ["........", "...Y....", ".Y.Y.Y..", "..YYY...", "YYYYYYY.", "........", "OOOOOOOO", "........"],
     "sunset": ["........", "........", "..OOO...", ".OOOOO..", "OOOOOOO.", "........", "RRRRRRRR", "........"],
+    "mouse": ["..WWWW..", ".WWCCWW.", ".WWCCWW.", ".DDDDDD.", ".WWWWWW.", ".WWWWWW.", "..WWWW..", "........"],
+    "headset": ["..WWWW..", ".W....W.", "W......W", "WR....RW", "WRR..RRW", "WRR..RRW", ".R....R.", "........"],
+    "keyboard": ["........", "DDDDDDDD", "DW.W.W.D", "D.W.W.WD", "DW.W.W.D", "D.WWWW.D", "DDDDDDDD", "........"],
+    "battery": ["........", "WWWWWWW.", "WGGGGGW.", "WGGGGGGW", "WGGGGGGW", "WGGGGGW.", "WWWWWWW.", "........"],
+    "bolt": ["....YY..", "...YY...", "..YY....", ".YYYYYY.", "...YY...", "..YY....", ".YY.....", "........"],
 }
 
 

@@ -5,9 +5,9 @@ O cabeçalho da placa fica vermelho e mostra o motivo quando passa 5 s sem dados
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | Placa: **"sem Wi-Fi"** | rede fora do ar, senha trocada ou rede só 5 GHz | a placa reconecta sozinha; se a senha mudou, segure **BOOT** ao ligar e reconfigure |
-| Placa: **"servidor fora do ar"** | container parado, IP do servidor mudou, ou porta 8765 bloqueada | veja a stack no Portainer; fixe o IP do servidor no DHCP; reconfigure o endereço (BOOT ao ligar) |
+| Placa: **"servidor fora do ar"** | container parado, IP do servidor mudou, ou porta 8780 bloqueada | veja a stack no Portainer; fixe o IP do servidor no DHCP; reconfigure o endereço (BOOT ao ligar) |
 | Placa: **"token recusado"** | `PAINEL_TOKEN` da placa diferente do da stack | reconfigure a placa (BOOT ao ligar) |
-| Placa: **"endereco invalido"** | servidor digitado sem `http://` | informe `http://IP:8765` no portal |
+| Placa: **"endereco invalido"** | servidor digitado sem `http://` | informe `http://IP:8780` no portal |
 | Placa fica em **"Configurar"** | sem Wi-Fi salvo, ou a conexão falhou | conecte na rede `CYD-Painel` com a senha da tela; depois de 5 min sem configurar ela reinicia e tenta de novo |
 | Tela **Sistema** diz **"PC desconectado"** com o PC ligado | agente parado, token errado no `agente.json`, ou firewall | veja `agente/agente.log`; o card **Placa** do painel mostra quando o PC enviou por último |
 | Modo automático não troca de tela | o agente ainda está enviando, ou o tempo-limite ainda não passou | a troca acontece `pc_timeout` segundos (padrão 10) depois do último envio |
@@ -35,7 +35,7 @@ O cabeçalho da placa fica vermelho e mostra o motivo quando passa 5 s sem dados
 A placa só faz `GET /api/screen`. O mesmo pedido, de qualquer máquina da rede:
 
 ```powershell
-curl.exe -H "Authorization: Bearer SEU_TOKEN" http://IP-DO-SERVIDOR:8765/api/screen
+curl.exe -H "Authorization: Bearer SEU_TOKEN" http://IP-DO-SERVIDOR:8780/api/screen
 ```
 
 O monitor serial (`pio device monitor`) mostra o IP da placa e erros de JSON. Os logs do

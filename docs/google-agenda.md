@@ -35,12 +35,12 @@ Em [Google Auth Platform](https://console.cloud.google.com/auth/overview):
 O servidor roda em outra máquina da rede, e um cliente do tipo "App para computador" só
 pode voltar do login para `localhost`. Por isso o último passo é copiar e colar:
 
-1. Abra `http://<ip-do-servidor>:8765`.
+1. Abra `http://<ip-do-servidor>:8780`.
 2. No card **Google Agenda**, envie o JSON baixado.
 3. Clique em **Abrir o login do Google** e entre com a sua conta.
 4. O Google avisa que o app **não foi verificado**. É esperado, porque o app é seu: clique
    em **Continuar** e marque as duas permissões da agenda.
-5. O navegador vai para `http://localhost:8765/oauth/callback?state=...&code=...` e mostra
+5. O navegador vai para `http://localhost:8780/oauth/callback?state=...&code=...` e mostra
    **erro de conexão**. Isso é normal. **Copie o endereço inteiro** da barra.
 6. Cole no campo do painel e clique em **Concluir**.
 

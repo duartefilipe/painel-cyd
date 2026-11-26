@@ -7,6 +7,7 @@ depende do PC: com o PC desligado ela continua mostrando informação, só troca
 Widgets disponíveis:
 
 - **Sistema do PC:** CPU com histórico de 72 s, memória, disco e rede (vem do agente do PC)
+- **Baterias sem fio:** nível e carga de mouse/fone/teclado 2.4 GHz (HID) e Bluetooth conectados ao PC
 - **Tempo:** agora, mínima e máxima do dia e as próximas 4 horas com chance de chuva (Open-Meteo)
 - **Tempo detalhado:** umidade, chuva agora e no dia, nascer e pôr do sol, previsão de amanhã
 - **Cotações:** até 4 pares em reais, com variação do dia (USD, EUR, BTC... via AwesomeAPI)
@@ -54,7 +55,7 @@ Depois da primeira gravação pelo USB, o firmware pode ser atualizado **pelo Wi
 │ agente/agente.py │ ─────────► │ servidor/app.py                  │ ◄──────── │ firmware   │
 │  CPU/RAM/disco   │  metricas  │  Open-Meteo, Google, AwesomeAPI  │  Wi-Fi    │ desenha a  │
 └──────────────────┘            │  telas + escolha automatica      │ ────────► │ tela       │
-                                │  painel web :8765                │   JSON    └────────────┘
+                                │  painel web :8780                │   JSON    └────────────┘
                                 └──────────────────────────────────┘
 ```
 
@@ -76,7 +77,7 @@ Depois da primeira gravação pelo USB, o firmware pode ser atualizado **pelo Wi
 3. **Agente** no PC (opcional): [docs/instalacao.md](docs/instalacao.md#3-agente-no-pc).
 4. **Google Agenda:** [docs/google-agenda.md](docs/google-agenda.md).
 
-O painel web fica em `http://<ip-do-servidor>:8765` (usuário qualquer, senha =
+O painel web fica em `http://<ip-do-servidor>:8780` (usuário qualquer, senha =
 `PAINEL_TOKEN`).
 
 ## Documentação
@@ -98,7 +99,7 @@ servidor/            roda no Docker (Python + Flask/waitress)
   gcal.py            Google Agenda (OAuth, leitura e criacao de eventos)
   config.py          configuracao em /data/config.json
   web/index.html     painel web (editor de telas, previa, configuracoes)
-agente/              roda no PC: manda CPU/RAM/disco/rede para o servidor
+agente/              roda no PC: manda CPU/RAM/disco/rede e baterias sem fio para o servidor
 firmware/            CYD (PlatformIO + TFT_eSPI + ArduinoJson + WiFiManager)
 Dockerfile, docker-compose.yml   stack do Portainer
 ```
@@ -108,7 +109,7 @@ Dockerfile, docker-compose.yml   stack do Portainer
 - Tudo que a placa e o agente fazem exige o `PAINEL_TOKEN` (`Authorization: Bearer`); o
   painel web pede o mesmo token como senha. Defina o token nas variáveis da stack no
   Portainer, **nunca** no git.
-- O painel tem acesso à sua agenda: deixe a porta 8765 só na rede local, sem
+- O painel tem acesso à sua agenda: deixe a porta 8780 só na rede local, sem
   redirecionamento no roteador.
 - A credencial e o token do Google ficam no volume `painel-data` do container.
 - O HTTP na rede local não é cifrado. Quem estiver na mesma rede pode ver o token, o que

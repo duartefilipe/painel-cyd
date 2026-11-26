@@ -28,7 +28,8 @@ SCOPES = [
 ]
 SECRET = DATA / "client_secret.json"
 TOKEN = DATA / "token.json"
-REDIRECT_URI = "http://localhost:8765/oauth/callback"
+PORT = int(os.environ.get("PAINEL_PORT", "8780"))
+REDIRECT_URI = f"http://localhost:{PORT}/oauth/callback"
 
 
 class NeedsReconnect(Exception):

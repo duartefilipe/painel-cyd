@@ -1,4 +1,9 @@
 {
-  "server": "http://192.168.31.229:8765",
-  "token": "COLE_AQUI_O_PAINEL_TOKEN"
+  "server": "http://192.168.31.229:8780",
+  "token": "COLE_AQUI_O_PAINEL_TOKEN",
+  "batteries": {
+    "names": {},
+    "hide": [],
+    "include_phones": false
+  }
 }

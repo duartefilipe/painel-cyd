@@ -75,6 +75,7 @@ constexpr int PIN_BOOT = 0;
 struct Hour { char lbl[6]; int temp; char ic; int rain; };
 struct Ev { char when[18]; char title[48]; bool now; };
 struct Fx { char lbl[5]; char val[14]; float ch; };
+struct Bat { char ic[10]; char lbl[14]; int pct; bool chg; char st[6]; };
 
 struct State {
   char hora[6] = "--:--";
@@ -84,6 +85,9 @@ struct State {
   bool pc = false;
   bool hasSys = false;
   float cpu = 0, ram = 0, ru = 0, rt = 0, dsk = 0, dn = 0, up = 0;
+  bool hasBat = false;
+  Bat bat[4];
+  int nbat = 0;
   bool wOk = false;
   char city[24] = "";
   int tc = 0, mn = 0, mx = 0;
@@ -147,7 +151,7 @@ bool pxSlide = true;
 int pxIdx = 0, pxShownIdx = -1;
 uint32_t pxT0 = 0, pxTr = 99;
 
-char srvUrl[96] = "http://192.168.31.229:8765";
+char srvUrl[96] = "http://192.168.31.229:8780";
 char srvToken[72] = "";
 char linkErr[32] = "";  // motivo de estar sem dados, para o cabecalho
 
@@ -353,6 +357,82 @@ void wSystem() {
   spr.drawString(r, 95, 104, 1);
 }
 
+uint16_t batSemaforo(int pct, bool chg) {
+  if (chg) return C_BLUE;
+  if (pct < 20) return C_BAD;
+  if (pct < 50) return C_WARN;
+  return C_GOOD;
+}
+
+void wBatteries() {
+  spr.setTextDatum(TL_DATUM);
+  spr.setTextColor(C_MUTED, C_CARD);
+  spr.drawString("BATERIAS", 12, 6, 2);
+  if (!S.hasBat) {
+    spr.drawString("PC desconectado", 12, 32, 2);
+    return;
+  }
+  if (S.nbat == 0) {
+    spr.drawString("nenhum sem fio", 12, 32, 2);
+    return;
+  }
+  if (S.nbat <= 3) {
+    int rowH = 29;
+    for (int i = 0; i < S.nbat; i++) {
+      const Bat& b = S.bat[i];
+      int y = 26 + i * rowH;
+      pxIconBig(spr, b.ic, 11, y + 1, 2);
+      char nm[16], val[12];
+      fitText(b.lbl, nm, sizeof(nm), 68, 2);
+      spr.setTextDatum(TL_DATUM);
+      spr.setTextColor(C_TEXT, C_CARD);
+      spr.drawString(nm, 31, y, 2);
+      spr.fillRoundRect(31, y + 18, 117, 5, 2, C_TRACK);
+      if (b.pct >= 0) {
+        uint16_t col = batSemaforo(b.pct, b.chg);
+        snprintf(val, sizeof(val), "%d%%", b.pct);
+        spr.setTextDatum(TR_DATUM);
+        spr.setTextColor(col, C_CARD);
+        spr.drawString(val, 148, y, 2);
+        if (b.chg) pxIconBig(spr, "bolt", 148 - spr.textWidth(val, 2) - 9, y + 4, 1);
+        int fw = constrain(117 * b.pct / 100, 0, 117);
+        if (fw > 0) spr.fillRoundRect(31, y + 18, max(fw, 4), 5, 2, col);
+      } else {
+        const char* msg = !strcmp(b.st, "off") ? "desl." : !strcmp(b.st, "sleep") ? "dorm." : "s/ %";
+        spr.setTextDatum(TR_DATUM);
+        spr.setTextColor(C_MUTED, C_CARD);
+        spr.drawString(msg, 148, y, 2);
+      }
+    }
+  } else {
+    for (int i = 0; i < S.nbat; i++) {
+      const Bat& b = S.bat[i];
+      int y = 25 + i * 22;
+      pxIconBig(spr, b.ic, 11, y + 2, 2);
+      char nm[16], val[12];
+      fitText(b.lbl, nm, sizeof(nm), 50, 2);
+      spr.setTextDatum(TL_DATUM);
+      spr.setTextColor(C_TEXT, C_CARD);
+      spr.drawString(nm, 30, y + 2, 2);
+      spr.fillRoundRect(82, y + 7, 26, 6, 2, C_TRACK);
+      if (b.pct >= 0) {
+        uint16_t col = batSemaforo(b.pct, b.chg);
+        int fw = constrain(26 * b.pct / 100, 0, 26);
+        if (fw > 0) spr.fillRoundRect(82, y + 7, max(fw, 3), 6, 2, col);
+        snprintf(val, sizeof(val), "%d%%", b.pct);
+        spr.setTextDatum(TR_DATUM);
+        spr.setTextColor(col, C_CARD);
+        spr.drawString(val, 148, y + 2, 2);
+      } else {
+        const char* msg = !strcmp(b.st, "off") ? "desl." : !strcmp(b.st, "sleep") ? "dorm." : "s/ %";
+        spr.setTextDatum(TR_DATUM);
+        spr.setTextColor(C_MUTED, C_CARD);
+        spr.drawString(msg, 148, y + 2, 2);
+      }
+    }
+  }
+}
+
 void wWeather() {
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(C_MUTED, C_CARD);
@@ -476,6 +556,7 @@ void drawHalf(int x, const char* kind) {
     if (x == 0) spr.fillRoundRect(6, 0, 151, 120, 9, C_CARD);
     else spr.fillRoundRect(3, 0, 151, 120, 9, C_CARD);
     if (!strcmp(kind, "sys")) wSystem();
+    else if (!strcmp(kind, "bat")) wBatteries();
     else if (!strcmp(kind, "w")) wWeather();
     else if (!strcmp(kind, "wd")) wWeatherDetail();
     else if (!strcmp(kind, "fx")) wQuotes();
@@ -1101,6 +1182,21 @@ bool handlePayload(const String& body) {
     cpuHist[histCount - 1] = (uint8_t)constrain((int)S.cpu, 0, 100);
   } else {
     histCount = 0;  // PC saiu: o grafico recomeca quando voltar
+  }
+
+  JsonObject bat = doc["bat"];
+  S.hasBat = !bat.isNull();
+  S.nbat = 0;
+  if (S.hasBat) {
+    for (JsonArray it : bat["l"].as<JsonArray>()) {
+      if (S.nbat >= 4) break;
+      Bat& b = S.bat[S.nbat++];
+      strlcpy(b.ic, it[0] | "battery", sizeof(b.ic));
+      strlcpy(b.lbl, it[1] | "Sem fio", sizeof(b.lbl));
+      b.pct = it[2] | -1;
+      b.chg = (it[3] | 0) == 1;
+      strlcpy(b.st, it[4] | "off", sizeof(b.st));
+    }
   }
 
   JsonObject w = doc["w"];

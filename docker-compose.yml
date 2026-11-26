@@ -9,7 +9,7 @@ services:
     container_name: painel-cyd
     restart: unless-stopped
     ports:
-      - "8765:8765"
+      - "${PAINEL_PORT:-8780}:8780"
     environment:
       PAINEL_TOKEN: ${PAINEL_TOKEN:?defina PAINEL_TOKEN nas variaveis da stack}
       PAINEL_TZ: ${PAINEL_TZ:-America/Sao_Paulo}

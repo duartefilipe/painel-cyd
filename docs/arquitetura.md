@@ -21,7 +21,7 @@ ela pede ao servidor a tela pronta e redesenha.
 | `weather` | 10 min | previsão no Open-Meteo |
 | `calendar` | 2 min | próximos eventos no Google |
 | `quotes` | 5 min | cotações na AwesomeAPI |
-| waitress | sob demanda | API e painel web em `0.0.0.0:8765` |
+| waitress | sob demanda | API e painel web em `0.0.0.0:8780` |
 
 Mudar cidade, agendas ou pares no painel acorda o coletor na hora (`threading.Event`).
 
@@ -34,7 +34,7 @@ Cada tela define o widget de cada região:
 
 | Região | Tamanho | Widgets |
 |---|---|---|
-| `left`, `right` | 160×124 | `sys` (Sistema), `w` (Tempo), `fx` (Cotações), `none` |
+| `left`, `right` | 160×124 | `sys` (Sistema), `bat` (Baterias sem fio), `w` (Tempo), `wd` (Tempo detalhado), `fx` (Cotações), `none` |
 | `bottom` | 320×88 | `ev` (Agenda), `none` |
 
 Além do tipo `grid` (as três regiões acima), uma tela pode ser:

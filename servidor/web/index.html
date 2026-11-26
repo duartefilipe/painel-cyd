@@ -88,6 +88,12 @@
   .screen .hours { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin-top: 4px; }
   .screen .fx div { display: grid; grid-template-columns: 2.6em 1fr 3.6em; margin: calc(5px * var(--k)) 0; align-items: baseline; }
   .screen .fx b { font-weight: normal; font-size: 1.25em; }
+  .screen .bat-row { display: flex; align-items: center; gap: calc(5px * var(--k)); margin: calc(4px * var(--k)) 0; }
+  .screen .bat-row canvas { width: calc(14px * var(--k)); height: calc(14px * var(--k)); image-rendering: pixelated; flex: none; }
+  .screen .bat-row .bat-main { flex: 1; min-width: 0; }
+  .screen .bat-row .bat-top { display: flex; justify-content: space-between; gap: 4px; line-height: 1.15; }
+  .screen .bat-row .bat-trk { height: calc(5px * var(--k)); background: #222630; border-radius: 3px; overflow: hidden; margin-top: 2px; }
+  .screen .bat-row .bat-fill { height: 100%; display: block; }
   .screen .agenda { padding: calc(5px * var(--k)) calc(8px * var(--k)); margin: 0 calc(6px * var(--k)); background: #181c25; border-radius: calc(9px * var(--k)); height: calc(84px * var(--k)); box-sizing: border-box; }
   .screen .agenda.empty { background: transparent; }
   .screen .agenda div { display: flex; gap: 10px; height: calc(16px * var(--k)); align-items: center; }
@@ -198,6 +204,12 @@
   </section>
 
   <section class="card">
+    <h2>Perifericos sem fio</h2>
+    <div id="bat-list" class="muted">Aguardando agente do PC...</div>
+    <p class="muted" style="margin:10px 0 0;font-size:12px">Leitura a cada 30 s no PC (HID 2.4 GHz + Bluetooth). Use o widget <b>Baterias sem fio</b> em qualquer tela.</p>
+  </section>
+
+  <section class="card">
     <h2>Brilho automatico</h2>
     <div class="row"><label style="min-width:0"><input type="checkbox" id="ab-on"> ajustar pelo sensor de luz da placa</label></div>
     <div class="row"><label>Sensor agora</label><b id="ldr-now">—</b><span class="muted" id="ldr-hint"></span></div>
@@ -273,10 +285,10 @@ const $ = (id) => document.getElementById(id);
 let S = null, calendars = null, settingsLoaded = false;
 let draft = null, dirty = false;   // copia editavel das telas
 
-const WIDGETS_HALF = { sys: "Sistema do PC", w: "Tempo", wd: "Tempo detalhado", fx: "Cotacoes", none: "(vazio)" };
+const WIDGETS_HALF = { sys: "Sistema do PC", bat: "Baterias sem fio", w: "Tempo", wd: "Tempo detalhado", fx: "Cotacoes", none: "(vazio)" };
 const WIDGETS_BOTTOM = { ev: "Agenda", none: "(vazio)" };
 const KINDS = { grid: "Regioes (widgets)", clock: "Relogio de mesa", pixel: "Relogio pixel (LEDs)", station: "Estacao do tempo" };
-const APP_TYPES = { clock: "Hora", date: "Data", weather: "Tempo", rain: "Chance de chuva", humidity: "Umidade", sun: "Nascer/por do sol", tomorrow: "Previsao amanha", quote: "Cotacao", event: "Prox. compromisso", cpu: "CPU do PC", text: "Texto livre" };
+const APP_TYPES = { clock: "Hora", date: "Data", weather: "Tempo", rain: "Chance de chuva", humidity: "Umidade", sun: "Nascer/por do sol", tomorrow: "Previsao amanha", quote: "Cotacao", event: "Prox. compromisso", cpu: "CPU do PC", battery: "Baterias sem fio", text: "Texto livre" };
 const TRANS = { slide: "Deslizar", none: "Corte seco" };
 const SCENES = { aquarium: "Aquario", stars: "Ceu estrelado", matrix: "Chuva Matrix", fire: "Fogo", rain: "Noite de chuva", sunset: "Synthwave", snow: "Nevasca", aurora: "Aurora boreal", none: "Sem animacao" };
 const FONTS = { pixel: "Pixel", dots: "LED redondo", segment: "7 segmentos", arcade: "Arcade 5x7", clean: "Lisa 5x7" };
@@ -300,6 +312,7 @@ const ago = (ts) => {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const pctColor = (p) => (p < 60 ? "var(--good)" : p < 85 ? "var(--warn)" : "var(--bad)");
+const batColor = (p, chg) => (chg ? "var(--blue)" : p < 20 ? "var(--bad)" : p < 50 ? "var(--warn)" : "var(--good)");
 const ICON = { S: "☀", P: "⛅", C: "☁", F: "🌫", R: "🌧", T: "⛈", N: "❄" };
 const cpuHist = [];
 
@@ -316,6 +329,20 @@ function widget(kind, p) {
       <div class="spark">${cpuHist.map((v) => `<i style="height:${Math.max(2, v)}%"></i>`).join("")}</div>
       ${bar("RAM", s.ram, Math.round(s.ram) + "%")}${bar("DISCO", s.dsk, Math.round(s.dsk) + "%")}
       <div style="font-size:.85em;margin-top:3px"><span style="color:var(--good)">▼</span> ${rate(s.dn)} &nbsp;<span style="color:var(--blue)">▲</span> ${rate(s.up)}</div>`;
+  }
+  if (kind === "bat") {
+    const b = p.bat;
+    if (!b) return `<div class="t">BATERIAS</div><div class="t" style="margin-top:1.5em">PC desconectado</div>`;
+    if (!b.l || !b.l.length) return `<div class="t">BATERIAS</div><div class="t" style="margin-top:1.5em">nenhum sem fio</div>`;
+    const stLbl = (pct, chg, st) => (pct >= 0 ? `${chg ? "⚡" : ""}${pct}%` : st === "off" ? "desl." : st === "sleep" ? "dorm." : "s/ %");
+    return `<div class="t">BATERIAS</div>` + b.l.map(([ic, nm, pct, chg, st]) => `
+      <div class="bat-row">
+        <canvas width="8" height="8" data-icon="${esc(ic)}"></canvas>
+        <div class="bat-main">
+          <div class="bat-top"><span>${esc(nm)}</span><span class="${pct < 0 ? "t" : ""}" style="${pct >= 0 ? "color:" + batColor(pct, chg) : ""}">${stLbl(pct, chg, st)}</span></div>
+          <div class="bat-trk">${pct >= 0 ? `<span class="bat-fill" style="width:${Math.max(4, pct)}%;background:${batColor(pct, chg)}"></span>` : ""}</div>
+        </div>
+      </div>`).join("");
   }
   if (kind === "w") {
     const w = p.w;
@@ -667,7 +694,7 @@ function appsLocal(s) {
   const hexTo565 = (h) => { const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); return ((r & 0xf8) << 8) | ((g & 0xfc) << 3) | (b >> 3) || 1; };
   const clean = (t) => String(t).replace(/°/g, "~").normalize("NFKD").replace(/[^\x20-\x7e]/g, "").toUpperCase().split("").map((c) => (PX.font[c] ? c : " ")).join("").slice(0, 60);
   const WI = { S: "sun", P: "partly", C: "cloud", F: "fog", R: "rain", T: "storm", N: "snow" };
-  const AUTO = { clock: "clock", date: "calendar", event: "calendar", cpu: "cpu", text: "heart", quote: "dollar" };
+  const AUTO = { clock: "clock", date: "calendar", event: "calendar", cpu: "cpu", battery: "battery", text: "heart", quote: "dollar" };
   const out = [];
   for (const a of s.apps || []) {
     let text = "", auto = AUTO[a.type] || "heart", clk = 0;
@@ -677,6 +704,12 @@ function appsLocal(s) {
     else if (a.type === "quote") { const q = S.quotes.find((x) => x.pair === a.pair); if (!q) continue; text = q.bid >= 1000 ? `${Math.round(q.bid / 1000)}K` : fmtBRL(q.bid); auto = { USD: "dollar", EUR: "euro", BTC: "bitcoin" }[q.lbl] || "dollar"; }
     else if (a.type === "event") { const e = S.events[0]; if (!e) continue; text = `${e.label} ${e.title}`; }
     else if (a.type === "cpu") { if (!S.pc.online || !S.sys) continue; text = `${Math.round(S.sys.cpu)}%`; }
+    else if (a.type === "battery") {
+      const okb = S.pc.online ? (S.bat || []).filter((x) => x.pct >= 0) : [];
+      if (!okb.length) continue;
+      text = okb.slice(0, 3).map((x) => `${x.name.slice(0, 4)} ${x.pct}%`).join("  ");
+      if (okb.length === 1) auto = okb[0].icon || "battery";
+    }
     else if (a.type === "text") text = a.text || "";
     else if (["rain", "humidity", "sun", "tomorrow"].includes(a.type)) {  // mesma regra de pixel_apps() no servidor
       const w = S.weather; if (!w) continue;
@@ -859,7 +892,9 @@ function paintPreviews() {
     const s = draft[+el.dataset.i];
     // monta a previa com os dados reais e o layout em edicao
     const base = Object.values(S.payloads)[0];
-    const p = { ...base, sys: S.pc.online ? S.sys : null, w: S.payloads[Object.keys(S.payloads).find((k) => S.payloads[k].w)]?.w || { ok: 0, city: "" },
+    const p = { ...base, sys: S.pc.online ? S.sys : null,
+      bat: S.pc.online ? { l: (S.bat || []).slice(0, 4).map((x) => [x.icon, x.name, x.pct, x.chg, x.st]) } : null,
+      w: S.payloads[Object.keys(S.payloads).find((k) => S.payloads[k].w)]?.w || { ok: 0, city: "" },
       fx: Object.values(S.payloads).find((x) => x.fx)?.fx || fxLocal(), ev: Object.values(S.payloads).find((x) => x.ev)?.ev || { st: "off", l: [] },
       lay: s.kind === "clock" ? { f: "clock", sc: s.scene || "aquarium", sec: s.seconds !== false ? 1 : 0, col: hex565(s.color || "#ffd23c"),
           fn: FONT_ID[s.font] ?? 0, cs: s.csize ?? 12, cx: s.cx ?? -1, cy: s.cy ?? 14, ds: s.dsize ?? 3, dx: s.dx ?? 12, dy: s.dy ?? 88,
@@ -931,6 +966,29 @@ $("brightness").oninput = () => { $("br-v").textContent = $("brightness").value;
 $("brightness").onchange = () => post("/api/config", { brightness: +$("brightness").value });
 $("invert").onchange = () => post("/api/config", { invert: $("invert").checked ? 1 : 0 });
 $("rotation").onchange = () => post("/api/config", { rotation: $("rotation").checked ? 3 : 1 });
+
+function renderBatteries() {
+  const el = $("bat-list");
+  if (!S.pc.online) { el.innerHTML = `<span class="muted">PC desconectado. Rode o agente (<code>agente/</code>) no PC.</span>`; return; }
+  const bats = S.bat || [];
+  if (!bats.length) { el.innerHTML = `<span class="muted">Nenhum periferico sem fio detectado.</span>`; return; }
+  const badge = (b) => b.pct >= 0
+    ? `<b style="color:${batColor(b.pct, b.chg)}">${b.chg ? "⚡ carregando · " : ""}${b.pct}%</b>`
+    : b.st === "off" ? `<span class="muted">desligado</span>`
+    : b.st === "sleep" ? `<span class="muted">em repouso</span>`
+    : `<span class="muted">sem sensor de % no dongle 2.4G</span>`;
+  el.innerHTML = bats.map((b) => `
+    <div style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="display:flex;align-items:center;gap:8px">
+        <canvas width="8" height="8" data-icon="${esc(b.icon)}" style="width:16px;height:16px;image-rendering:pixelated"></canvas>
+        <b style="color:var(--text)">${esc(b.name)}</b>
+        <span style="margin-left:auto">${badge(b)}</span>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:2px">${esc(b.detail || "")}</div>
+      ${b.pct >= 0 ? `<div style="height:6px;background:#222630;border-radius:3px;overflow:hidden;margin-top:5px"><span style="display:block;height:100%;width:${Math.max(3, b.pct)}%;background:${batColor(b.pct, b.chg)}"></span></div>` : ""}
+    </div>`).join("");
+  el.querySelectorAll("canvas[data-icon]").forEach(iconCanvas);
+}
 
 // ---------- brilho automatico ----------
 function renderLight() {
@@ -1068,13 +1126,14 @@ function renderGoogle() {
   setDot("p-google", g.status === "ok" ? "good" : g.status === "err" ? "bad" : "", g.status === "ok" ? "Google: conectado" : g.status === "err" ? "Google: erro" : "Google: desligado");
   $("ev-form").style.display = g.status === "ok" ? "" : "none";
 
+  const cbPort = location.port || "8780";
   const connectBlock = `
     <ol>
       <li><a href="/auth/google" target="_blank">Abrir o login do Google</a> e autorizar (o aviso "app nao verificado" e esperado: e o seu proprio app).</li>
-      <li>No fim, o navegador vai para <code>http://localhost:8765/oauth/callback?...</code> e mostra erro de conexao. <b>Isso e normal.</b></li>
+      <li>No fim, o navegador vai para <code>http://localhost:${cbPort}/oauth/callback?...</code> e mostra erro de conexao. <b>Isso e normal.</b></li>
       <li>Copie o endereco inteiro da barra e cole aqui:</li>
     </ol>
-    <div class="row"><input id="g-url" placeholder="http://localhost:8765/oauth/callback?state=...&code=..." style="flex:1"><button class="primary" id="g-finish">Concluir</button></div>
+    <div class="row"><input id="g-url" placeholder="http://localhost:${cbPort}/oauth/callback?state=...&code=..." style="flex:1"><button class="primary" id="g-finish">Concluir</button></div>
     <p class="muted" style="margin-bottom:4px">Ou envie o <code>token.json</code> que o programa antigo gerou no PC (pasta <code>data/</code>):</p>
     <div class="row"><input type="file" id="g-token" accept=".json"><button id="g-token-up">Enviar token</button></div>`;
   const wireConnect = () => {
@@ -1161,7 +1220,7 @@ async function refresh() {
   const act = S.config.screens.find((s) => s.id === S.active);
   $("now-name").textContent = act ? `· ${act.name} (${S.config.display.mode === "auto" ? "automatico" : "manual"})` : "";
   renderScreen($("screen"), S.payloads[S.active], true);
-  renderScreens(); renderBoard(); renderLight(); renderSchedule(); renderNotes(); renderWeather(); renderQuotes(); renderGoogle(); renderEvents();
+  renderScreens(); renderBoard(); renderBatteries(); renderLight(); renderSchedule(); renderNotes(); renderWeather(); renderQuotes(); renderGoogle(); renderEvents();
   settingsLoaded = true;
 }
 api("/api/pixel_assets").then((j) => { PX = j; $("screens").innerHTML = ""; if (S) renderScreens(); }).catch(() => {});

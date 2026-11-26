@@ -30,7 +30,7 @@ O Portainer constrói a imagem direto deste repositório (`Dockerfile` +
 4. **Deploy the stack.** Para atualizar depois de um `git push`, use **Pull and redeploy**
    na stack, ou ligue **GitOps updates** para o Portainer verificar o repositório sozinho.
 
-Teste: abra `http://<ip-do-servidor>:8765`. O navegador pede usuário e senha: use
+Teste: abra `http://<ip-do-servidor>:8780`. O navegador pede usuário e senha: use
 qualquer usuário e o `PAINEL_TOKEN` como senha.
 
 Configuração, credencial e token do Google ficam no volume `painel-data` e sobrevivem a
@@ -51,7 +51,7 @@ pio run -t upload
    dígitos. A senha é sorteada a cada boot e só aparece na tela.
 2. Conecte o celular nessa rede. Se o portal não abrir sozinho, acesse `192.168.4.1`.
 3. **Configure WiFi**: escolha a rede (só **2,4 GHz**), digite a senha e preencha:
-   - **Servidor:** `http://<ip-do-servidor>:8765`
+   - **Servidor:** `http://<ip-do-servidor>:8780`
    - **PAINEL_TOKEN:** o mesmo token da stack
 4. Salve. A placa entra no Wi-Fi e começa a desenhar em ~1 s.
 

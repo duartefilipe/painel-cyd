@@ -30,7 +30,7 @@ DEFAULTS = {
     "calendars": ["primary"],
     "days_ahead": 7,
     # Telas: cada uma escolhe o que vai em cada regiao da CYD.
-    #   left/right (160x124): sys | w | fx | none      (fx = cotacoes)
+    #   left/right (160x124): sys | bat | w | wd | fx | none      (bat = baterias sem fio, fx = cotacoes)
     #   bottom     (320x88):  ev | none
     # kind "clock": relogio de mesa em tela cheia com animacao (scene) na metade de baixo.
     #   scene: aquarium | stars | matrix | fire | none

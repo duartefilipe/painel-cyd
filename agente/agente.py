@@ -1,10 +1,10 @@
-"""Agente do PC: le CPU/RAM/disco/rede e manda para o servidor do painel a cada segundo.
+"""Agente do PC: le CPU/RAM/disco/rede e baterias sem fio e manda para o servidor a cada segundo.
 
 E so isto que precisa rodar no PC. Enquanto ele envia, o servidor considera o PC
 "conectado"; quando o PC desliga, o servidor troca de tela sozinho.
 
 Configuracao em agente/agente.json (fora do git):
-  {"server": "http://192.168.31.229:8765", "token": "<PAINEL_TOKEN>"}
+  {"server": "http://192.168.31.229:8780", "token": "<PAINEL_TOKEN>"}
 ou pelas variaveis PAINEL_SERVER e PAINEL_TOKEN.
 """
 import json
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import requests
 
+from batteries import BatteryReader
 from metrics import Metrics
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +30,7 @@ logging.basicConfig(
 log = logging.getLogger("agente")
 
 
-def load_conf() -> tuple[str, str]:
+def load_conf() -> tuple[str, str, dict]:
     cfg = {}
     if CONF.exists():
         cfg = json.loads(CONF.read_text(encoding="utf-8"))
@@ -37,21 +38,23 @@ def load_conf() -> tuple[str, str]:
     token = os.environ.get("PAINEL_TOKEN") or cfg.get("token", "")
     if not server or not token:
         raise SystemExit(f"Configure {CONF} (copie agente.exemplo.json) ou PAINEL_SERVER/PAINEL_TOKEN.")
-    return server.rstrip("/"), token
+    bat_opts = cfg.get("batteries") if isinstance(cfg.get("batteries"), dict) else {}
+    return server.rstrip("/"), token, bat_opts
 
 
 def main():
-    server, token = load_conf()
+    server, token, bat_opts = load_conf()
     s = requests.Session()
     s.headers["Authorization"] = f"Bearer {token}"
     m = Metrics()
+    bat = BatteryReader(bat_opts)
     host = socket.gethostname()
     ok = None  # ultimo estado, para logar so as mudancas
     log.info("enviando metricas para %s", server)
     while True:
         t0 = time.time()
         try:
-            r = s.post(f"{server}/api/metrics", json={**m.read(), "host": host}, timeout=3)
+            r = s.post(f"{server}/api/metrics", json={**m.read(), "bat": bat.get(), "host": host}, timeout=3)
             if r.status_code == 401:
                 if ok is not False:
                     log.error("token recusado pelo servidor (confira PAINEL_TOKEN)")

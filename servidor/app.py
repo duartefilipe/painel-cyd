@@ -45,7 +45,7 @@ WEATHER_EVERY = 600     # 10 min
 CALENDAR_EVERY = 120    # 2 min
 QUOTES_EVERY = 300      # 5 min
 
-SLOT_HALF = {"sys", "w", "wd", "fx", "none"}   # wd = tempo detalhado
+SLOT_HALF = {"sys", "bat", "w", "wd", "fx", "none"}   # wd = tempo detalhado; bat = baterias sem fio
 SLOT_BOTTOM = {"ev", "none"}
 # grid = 3 regioes; clock = relogio de mesa (animacao em tela cheia + hora pixelada);
 # pixel = faixa de LEDs 32x8 com "apps" que se alternam
@@ -53,7 +53,7 @@ SLOT_BOTTOM = {"ev", "none"}
 KINDS = {"grid", "clock", "pixel", "station"}
 SCENES = {"aquarium", "stars", "matrix", "fire", "rain", "sunset", "snow", "aurora", "none"}   # animacao de fundo do relogio
 FONTS = {"pixel": 0, "dots": 1, "segment": 2, "arcade": 3, "clean": 4}
-APP_TYPES = {"clock", "date", "weather", "quote", "event", "cpu", "text", "rain", "sun", "tomorrow", "humidity"}
+APP_TYPES = {"clock", "date", "weather", "quote", "event", "cpu", "battery", "text", "rain", "sun", "tomorrow", "humidity"}
 MAX_NOTES = 5
 TRANSITIONS = {"slide", "none"}
 MAX_APPS = 8
@@ -65,8 +65,8 @@ PX_CHARS = set(PIXEL["font"])
 PX_ICONS = set(PIXEL["icons"])
 WEATHER_ICON = {"S": "sun", "P": "partly", "C": "cloud", "F": "fog", "R": "rain", "T": "storm", "N": "snow"}
 QUOTE_ICON = {"USD": "dollar", "EUR": "euro", "BTC": "bitcoin"}
-APP_ICON = {"clock": "clock", "date": "calendar", "event": "calendar", "cpu": "cpu", "text": "heart", "quote": "dollar",
-            "rain": "rain", "sun": "sun", "tomorrow": "partly", "humidity": "drop"}
+APP_ICON = {"clock": "clock", "date": "calendar", "event": "calendar", "cpu": "cpu", "battery": "battery",
+            "text": "heart", "quote": "dollar", "rain": "rain", "sun": "sun", "tomorrow": "partly", "humidity": "drop"}
 
 
 def px_text(s: str, n: int = 60) -> str:
@@ -89,7 +89,7 @@ def clean_hex(h, default: str) -> str:
     return h.lower() if len(h) == 7 and h[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in h[1:]) else default
 
 state = {
-    "sys": None, "sys_at": None, "agent": None,
+    "sys": None, "sys_at": None, "agent": None, "bat": [],
     "weather": None, "weather_at": None, "weather_err": None,
     "events": [], "cal_at": None, "cal_status": "off", "cal_err": None,
     "quotes": [], "quotes_at": None, "quotes_err": None,
@@ -302,7 +302,7 @@ def next_event(evs: list, now: datetime):
 def pixel_apps(scr: dict, cfg: dict, now: datetime, online: bool) -> list:
     """Cada app vira [icone, cor565, segundos, eh_relogio, texto]. Apps sem dado ficam de fora."""
     with lock:
-        w, evs, sysm, qs = state["weather"], list(state["events"]), state["sys"], {q["pair"]: q for q in state["quotes"]}
+        w, evs, sysm, bats, qs = state["weather"], list(state["events"]), state["sys"], list(state["bat"]), {q["pair"]: q for q in state["quotes"]}
     out = []
     for a in scr.get("apps", []):
         t, icon, text, clk = a.get("type"), a.get("icon", "auto"), "", 0
@@ -331,6 +331,13 @@ def pixel_apps(scr: dict, cfg: dict, now: datetime, online: bool) -> list:
             if not (online and sysm):
                 continue
             text = f"{sysm['cpu']:.0f}%"
+        elif t == "battery":
+            ok_bats = [x for x in bats if x.get("pct", -1) >= 0] if online else []
+            if not ok_bats:
+                continue
+            text = "  ".join(f"{x['name'][:4]} {x['pct']}%" for x in ok_bats[:3])
+            if len(ok_bats) == 1:
+                auto = ok_bats[0].get("icon") or "battery"
         elif t == "text":
             text = a.get("text", "")
         elif t in ("rain", "sun", "tomorrow", "humidity"):
@@ -374,7 +381,7 @@ def build_payload(screen: dict | None = None) -> dict:
         if "wd" in slots:
             slots.add("w")  # o detalhado usa o mesmo bloco de tempo
     with lock:
-        w, evs, st, err, sysm = state["weather"], list(state["events"]), state["cal_status"], state["cal_err"], state["sys"]
+        w, evs, st, err, sysm, bats = state["weather"], list(state["events"]), state["cal_status"], state["cal_err"], state["sys"], list(state["bat"])
 
     if kind == "clock":
         lay = {"n": ascii_text(scr["name"], 14), "f": "clock",
@@ -414,6 +421,10 @@ def build_payload(screen: dict | None = None) -> dict:
                    "s": max(1, int(nt["until"] - time.time()))}
     if "sys" in slots and online and sysm:
         p["sys"] = sysm
+    if "bat" in slots and online:
+        p["bat"] = {
+            "l": [[x["icon"], ascii_text(x["name"], 12), x["pct"], x["chg"], x["st"]] for x in bats[:4]],
+        }
     if "w" in slots:
         if w:
             tm = w.get("tomorrow") or {}
@@ -646,15 +657,41 @@ def api_touch():
     return jsonify({"ok": True, "screen": active_screen(cfg)["id"]})
 
 
+def _clean_bat(raw) -> list[dict]:
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for it in raw[:6]:
+        if not isinstance(it, dict):
+            continue
+        ic = it.get("icon") if it.get("icon") in PX_ICONS else "battery"
+        pct = _clamp(it.get("pct", -1), -1, 100, -1)
+        st = it.get("st") if it.get("st") in ("ok", "off", "sleep", "na") else ("ok" if pct >= 0 else "off")
+        out.append({
+            "id": ascii_text(str(it.get("id", "")), 24),
+            "name": ascii_text(str(it.get("name", "Sem fio")), 16) or "Sem fio",
+            "detail": str(it.get("detail") or it.get("name") or "")[:80],
+            "icon": ic,
+            "pct": pct,
+            "chg": 1 if it.get("chg") else 0,
+            "st": st,
+        })
+    return out
+
+
 @app.post("/api/metrics")
 def api_metrics():
-    """O agente do PC manda CPU/RAM/disco/rede a cada segundo."""
+    """O agente do PC manda CPU/RAM/disco/rede e baterias sem fio a cada segundo."""
     b = request.get_json(force=True, silent=True) or {}
     m = {k: float(b[k]) for k in ("cpu", "ram", "ru", "rt", "dsk", "dn", "up") if isinstance(b.get(k), (int, float))}
     if "cpu" not in m:
         return jsonify({"error": "metricas invalidas"}), 400
+    bats = _clean_bat(b.get("bat"))
     with lock:
-        state.update(sys=m, sys_at=time.time(), agent={"ip": request.remote_addr, "host": ascii_text(str(b.get("host", "")), 32)})
+        state.update(
+            sys=m, sys_at=time.time(), bat=bats,
+            agent={"ip": request.remote_addr, "host": ascii_text(str(b.get("host", "")), 32)},
+        )
     return jsonify({"ok": True})
 
 
@@ -688,6 +725,7 @@ def api_state():
         "device": s["device"],
         "active": active["id"],
         "sys": s["sys"],
+        "bat": s["bat"],
         "weather": s["weather"], "weather_at": s["weather_at"], "weather_err": s["weather_err"],
         "quotes": s["quotes"], "quotes_at": s["quotes_at"], "quotes_err": s["quotes_err"],
         "quote_pairs": list(quotes.KNOWN),
@@ -845,7 +883,7 @@ def api_events():
 
 
 def main():
-    port = int(os.environ.get("PAINEL_PORT", "8765"))
+    port = int(os.environ.get("PAINEL_PORT", "8780"))
     _loop("weather", WEATHER_EVERY, collect_weather)
     _loop("calendar", CALENDAR_EVERY, collect_calendar)
     _loop("quotes", QUOTES_EVERY, collect_quotes)
